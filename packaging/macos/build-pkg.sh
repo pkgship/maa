@@ -51,6 +51,8 @@ pkgbuild --root "$work/root" \
 mkdir -p "$OUTDIR"
 out="$OUTDIR/MAA-${VERSION}-darwin-universal.pkg"
 
+# --sign is added only when signing. The array may stay empty, so it is expanded
+# with the "${arr[@]+...}" idiom to stay safe under `set -u` on macOS's bash 3.2.
 sign_args=()
 if [ -n "$INSTALLER_IDENTITY" ]; then
   sign_args+=(--sign "$INSTALLER_IDENTITY")
@@ -75,13 +77,13 @@ if [ -n "$LICENSE" ] && [ -f "$LICENSE" ]; then
   </choice>
 </installer-gui-script>
 EOF
-  productbuild "${sign_args[@]}" \
+  productbuild ${sign_args[@]+"${sign_args[@]}"} \
                --distribution "$work/distribution.xml" \
                --resources "$res" \
                --package "$comp" \
                "$out"
 else
-  productbuild "${sign_args[@]}" --package "$comp" "$out"
+  productbuild ${sign_args[@]+"${sign_args[@]}"} --package "$comp" "$out"
 fi
 
 echo "Built $out"
