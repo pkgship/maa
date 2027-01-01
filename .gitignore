@@ -1,0 +1,15 @@
+# Build output
+dist/
+out/
+publish/
+
+# Local scratch (downloads, extractions, temp scripts)
+.tmp/
+
+# Node
+node_modules/
+
+# Editor / OS noise
+.DS_Store
+Thumbs.db
+*.swp
