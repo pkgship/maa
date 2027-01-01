@@ -58,31 +58,53 @@ if [ -n "$INSTALLER_IDENTITY" ]; then
   sign_args+=(--sign "$INSTALLER_IDENTITY")
 fi
 
+# Place the component package where productbuild can find it by identifier, and
+# describe it with a distribution so an optional license page can be shown.
+pkgpath="$work/pkgpath"
+mkdir -p "$pkgpath"
+cp "$comp" "$pkgpath/"
+
+license_line=""
+res_args=()
 if [ -n "$LICENSE" ] && [ -f "$LICENSE" ]; then
   res="$work/resources"
   mkdir -p "$res"
   cp "$LICENSE" "$res/LICENSE"
-  cat > "$work/distribution.xml" <<EOF
+  license_line='  <license file="LICENSE"/>'
+  res_args=(--resources "$res")
+fi
+
+cat > "$work/distribution.xml" <<EOF
 <?xml version="1.0" encoding="utf-8"?>
-<installer-gui-script minSpecVersion="1">
+<installer-gui-script minSpecVersion="2">
   <title>MaaAssistantArknights ${VERSION}</title>
-  <options customize="never" require-scripts="false" hostArchitectures="x86_64,arm64"/>
-  <license file="LICENSE"/>
-  <pkg-ref id="${IDENTIFIER}"/>
+  <options customize="never" require-scripts="false"/>
+  <domains enable_localSystem="true"/>
+${license_line}
   <choices-outline>
-    <line choice="default"/>
+    <line choice="default">
+      <line choice="${IDENTIFIER}"/>
+    </line>
   </choices-outline>
-  <choice id="default" visible="false">
+  <choice id="default"/>
+  <choice id="${IDENTIFIER}" visible="false">
     <pkg-ref id="${IDENTIFIER}"/>
   </choice>
+  <pkg-ref id="${IDENTIFIER}" version="${VERSION}" onConclusion="none">maa-component.pkg</pkg-ref>
 </installer-gui-script>
 EOF
-  productbuild ${sign_args[@]+"${sign_args[@]}"} \
-               --distribution "$work/distribution.xml" \
-               --resources "$res" \
-               --package "$comp" \
-               "$out"
+
+# Prefer the distribution build (with the license page); fall back to a plain
+# product archive so a .pkg is always produced.
+if productbuild ${sign_args[@]+"${sign_args[@]}"} \
+                --distribution "$work/distribution.xml" \
+                ${res_args[@]+"${res_args[@]}"} \
+                --package-path "$pkgpath" \
+                "$out"; then
+  :
 else
+  echo "warning: productbuild --distribution failed; falling back to --package" >&2
+  rm -f "$out"
   productbuild ${sign_args[@]+"${sign_args[@]}"} --package "$comp" "$out"
 fi
 
