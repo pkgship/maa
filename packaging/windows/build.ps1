@@ -1,10 +1,13 @@
 <#
 .SYNOPSIS
-  Build a Windows NSIS installer from an upstream MAA win-<arch>.zip.
+  Build a Windows installer with Inno Setup from an upstream MAA win-<arch>.zip.
 
 .DESCRIPTION
-  Extracts the portable archive, then drives makensis over packaging/windows/maa.nsi
-  to produce an installer named MAA-<version>-windows-<arch>-setup.exe.
+  Extracts the portable archive, then compiles packaging/windows/maa.iss with
+  Inno Setup's command-line compiler (ISCC.exe) to produce
+  MAA-<version>-windows-<arch>-setup.exe.
+  The installer is per-user by default (no elevation, installs under
+  %LOCALAPPDATA%\Programs); pass -AllUsers for a machine-wide installer.
 
 .PARAMETER Version
   MAA version without the leading "v" (e.g. 6.24.0).
@@ -18,29 +21,76 @@
 .PARAMETER OutDir
   Directory to write the installer into.
 
-.PARAMETER Makensis
-  Path to makensis.exe (defaults to one on PATH).
+.PARAMETER Iscc
+  Path to ISCC.exe. Discovered from a standard Inno Setup installation when omitted.
 
 .PARAMETER LicenseFile
-  Optional license text shown on a license page.
+  Optional license text shown on the license page.
+
+.PARAMETER FastCompress
+  Use lzma2/fast instead of lzma2/max. Much faster, useful for verification builds.
+
+.PARAMETER AllUsers
+  Build a machine-wide installer (Program Files) instead of the default per-user one.
 #>
 param(
   [Parameter(Mandatory = $true)][string]$Version,
   [Parameter(Mandatory = $true)][string]$Arch,
   [Parameter(Mandatory = $true)][string]$InputZip,
   [Parameter(Mandatory = $true)][string]$OutDir,
-  [string]$Makensis = "makensis",
+  [string]$Iscc = "",
   [string]$LicenseFile = "",
   [switch]$FastCompress,
-  [switch]$PerUser
+  [switch]$AllUsers
 )
 
 $ErrorActionPreference = "Stop"
 
-$scriptDir = $PSScriptRoot
-$nsi = Join-Path $scriptDir "maa.nsi"
+function Find-Iscc {
+  param([string]$Explicit)
+
+  if ($Explicit) {
+    if (-not (Test-Path $Explicit)) { throw "ISCC.exe not found at $Explicit" }
+    return (Resolve-Path $Explicit).Path
+  }
+  if ($env:INNO_SETUP_ISCC -and (Test-Path $env:INNO_SETUP_ISCC)) {
+    return (Resolve-Path $env:INNO_SETUP_ISCC).Path
+  }
+  $perUser = Join-Path $env:LOCALAPPDATA "Programs"
+  foreach ($root in @(${env:ProgramFiles(x86)}, $env:ProgramFiles, $perUser)) {
+    if (-not $root) { continue }
+    $dirs = Get-ChildItem -Path $root -Directory -Filter "Inno Setup*" -ErrorAction SilentlyContinue |
+            Sort-Object Name -Descending
+    foreach ($dir in $dirs) {
+      $candidate = Join-Path $dir.FullName "ISCC.exe"
+      if (Test-Path $candidate) { return $candidate }
+    }
+  }
+  $cmd = Get-Command "iscc.exe" -ErrorAction SilentlyContinue
+  if ($cmd) { return $cmd.Source }
+
+  throw "ISCC.exe not found. Install Inno Setup (https://jrsoftware.org/isdl.php) or pass -Iscc."
+}
+
+$iscc = Find-Iscc -Explicit $Iscc
+Write-Host "Using $iscc"
+
+$iss = Join-Path $PSScriptRoot "maa.iss"
+
+# The [Languages] section loads this file, so a missing copy is a build error.
+$chineseMessages = Join-Path $PSScriptRoot "ChineseSimplified.isl"
+if (-not (Test-Path $chineseMessages)) {
+  throw "ChineseSimplified.isl is missing next to maa.iss at $chineseMessages"
+}
 $null = New-Item -ItemType Directory -Force -Path $OutDir
 $stage = Join-Path ([System.IO.Path]::GetTempPath()) ("maa-win-" + [guid]::NewGuid().ToString("N"))
+
+$saved = @{}
+
+function Set-Env([string]$Name, $Value) {
+  $script:saved[$Name] = [Environment]::GetEnvironmentVariable($Name, "Process")
+  [Environment]::SetEnvironmentVariable($Name, $Value, "Process")
+}
 
 try {
   Write-Host "Extracting $InputZip"
@@ -50,26 +100,29 @@ try {
     throw "MAA.exe not found in extracted archive at $stage"
   }
 
-  $outFile = Join-Path $OutDir "MAA-$Version-windows-$Arch-setup.exe"
+  Set-Env "MAA_VERSION" $Version
+  Set-Env "MAA_ARCH" $Arch
+  Set-Env "MAA_SRC_DIR" $stage
+  Set-Env "MAA_OUT_DIR" $OutDir
 
-  $makensisArgs = @(
-    "-V2",
-    "/DOUT_FILE=$outFile",
-    "/DSRC_DIR=$stage",
-    "/DAPP_VERSION=$Version",
-    "/DAPP_EXE=MAA.exe"
-  )
   if ($LicenseFile -and (Test-Path $LicenseFile)) {
-    $makensisArgs += "/DLICENSE_FILE=$LicenseFile"
+    Set-Env "MAA_LICENSE" (Resolve-Path $LicenseFile).Path
   }
-  if ($FastCompress) { $makensisArgs += "/DFAST_COMPRESS" }
-  if ($PerUser) { $makensisArgs += "/DPER_USER" }
-  $makensisArgs += $nsi
+  else {
+    Set-Env "MAA_LICENSE" ""
+  }
 
-  Write-Host "Running makensis..."
-  & $Makensis @makensisArgs
-  if ($LASTEXITCODE -ne 0) { throw "makensis exited with code $LASTEXITCODE" }
-  if (-not (Test-Path $outFile)) { throw "makensis reported success but $outFile is missing" }
+  $isccArgs = @()
+  if ($FastCompress) { $isccArgs += "/DFastCompress" }
+  if ($AllUsers) { $isccArgs += "/DAllUsers" }
+  $isccArgs += $iss
+
+  Write-Host "Compiling installer..."
+  & $iscc @isccArgs
+  if ($LASTEXITCODE -ne 0) { throw "ISCC exited with code $LASTEXITCODE" }
+
+  $outFile = Join-Path $OutDir "MAA-$Version-windows-$Arch-setup.exe"
+  if (-not (Test-Path $outFile)) { throw "ISCC reported success but $outFile is missing" }
 
   $size = (Get-Item $outFile).Length
   Write-Host ("Built {0} ({1:N0} bytes)" -f $outFile, $size)
@@ -77,5 +130,8 @@ try {
   Write-Output $outFile
 }
 finally {
+  foreach ($name in $saved.Keys) {
+    [Environment]::SetEnvironmentVariable($name, $saved[$name], "Process")
+  }
   if (Test-Path $stage) { Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue }
 }

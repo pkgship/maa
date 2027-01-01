@@ -118,7 +118,7 @@ jobs:
           path: dist/linux/*
           if-no-files-found: error
 
-  # ── Windows: NSIS installer for amd64 / arm64 ──────────────────────────
+  # ── Windows: Inno Setup installer for amd64 / arm64 ────────────────────
   windows:
     name: Windows (${{ matrix.archlabel }})
     needs: resolve
@@ -137,8 +137,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install NSIS
-        run: choco install nsis -y --no-progress
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
 
       - name: Download upstream archive
         shell: pwsh
@@ -153,14 +153,11 @@ jobs:
       - name: Build installer
         shell: pwsh
         run: |
-          $mk = "C:\Program Files (x86)\NSIS\makensis.exe"
-          if (-not (Test-Path $mk)) { $mk = "C:\Program Files\NSIS\makensis.exe" }
           ./packaging/windows/build.ps1 `
             -Version "${{ needs.resolve.outputs.version }}" `
             -Arch "${{ matrix.archlabel }}" `
             -InputZip "$env:RUNNER_TEMP\maa.zip" `
             -OutDir "$env:GITHUB_WORKSPACE\dist\windows" `
-            -Makensis $mk `
             -LicenseFile "$env:GITHUB_WORKSPACE\packaging\LICENSE-MAA.txt"
 
       - name: Upload installer
@@ -226,7 +223,7 @@ jobs:
 
             | Platform | Format |
             | --- | --- |
-            | Windows amd64 / arm64 | NSIS `.exe` installer |
+            | Windows amd64 / arm64 | Inno Setup `.exe` installer |
             | macOS universal | product-archive `.pkg` |
             | Linux amd64 / arm64 | `.deb` and `.rpm` |
           files: |

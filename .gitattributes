@@ -3,4 +3,6 @@
 *.sh  text eol=lf
 *.yml text eol=lf
 *.ps1 text eol=crlf
-*.nsi text eol=crlf
+*.iss text eol=crlf
+# Vendored Inno Setup translation: keep its CRLF line endings and UTF-8 bytes.
+*.isl -text

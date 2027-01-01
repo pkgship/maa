@@ -13,7 +13,7 @@ with the standard packaging toolchain of each operating system.
 
 | Platform | Architectures | Installer format | Tool |
 | --- | --- | --- | --- |
-| Windows | `amd64`, `arm64` | NSIS `.exe` setup | `makensis` |
+| Windows | `amd64`, `arm64` | Inno Setup `.exe` setup | `ISCC` |
 | macOS | universal | product-archive `.pkg` | `pkgbuild` + `productbuild` |
 | Linux | `amd64`, `arm64` | `.deb` and `.rpm` | `dpkg-deb`, `rpmbuild` |
 
@@ -48,8 +48,9 @@ set to an upstream tag (e.g. `v6.24.0`).
 packaging/
   deb/build.sh            # .deb via dpkg-deb (pure FHS layout)
   rpm/build.sh            # .rpm via rpmbuild (generated spec)
-  windows/maa.nsi         # NSIS installer script
-  windows/build.ps1       # extract win zip + drive makensis
+  windows/maa.iss         # Inno Setup installer script
+  windows/ChineseSimplified.isl  # Simplified Chinese wizard translation
+  windows/build.ps1       # extract win zip + compile with ISCC
   macos/build-pkg.sh      # .dmg -> .pkg via pkgbuild + productbuild
   LICENSE-MAA.txt         # upstream AGPL-3.0 text, bundled into every package
 .github/workflows/build.yml
@@ -61,9 +62,16 @@ packaging/
   libraries and `resource/`) is installed under `/opt/maa`, with a `/usr/bin/maa`
   launcher on `PATH`. `Depends: libc6` (Debian) / `Requires: glibc` (RPM); the
   rest of the libraries are bundled upstream.
-- **Windows** — installs to `%ProgramFiles%\MAA`, adds Start Menu and Desktop
-  shortcuts, registers an uninstaller, and supports silent install
-  (`setup.exe /S`).
+- **Windows** — an [Inno Setup](https://jrsoftware.org/isinfo.php) installer that
+  installs per user by default (under `%LOCALAPPDATA%\Programs\MAA`), so no
+  administrator rights are needed. The **Select Additional Tasks** page offers a
+  **Create a desktop shortcut** checkbox, off by default; the Start Menu entry is
+  always created, and silent install is supported (`setup.exe /VERYSILENT`).
+  The wizard runs in Simplified Chinese or English; `ChineseSimplified.isl` is a
+  translation listed on <https://jrsoftware.org/files/istrans/> that the Inno Setup
+  installer does not bundle, so it is vendored next to `maa.iss`.
+  The privileges dialog also allows a machine-wide install under
+  `%ProgramFiles%\MAA`; `-AllUsers` makes that the compiled default.
 - **macOS** — repackages `MAA.app` into `/Applications` as a system `.pkg` with the
   license shown on the Installer license page.
 
@@ -90,13 +98,16 @@ LICENSE=packaging/LICENSE-MAA.txt \
 bash packaging/rpm/build.sh
 ```
 
-Windows (requires NSIS `makensis`):
+Windows (requires Inno Setup 6 or newer, which provides `ISCC.exe`):
 
 ```powershell
 pwsh packaging/windows/build.ps1 -Version 6.24.0 -Arch amd64 `
   -InputZip MAA-v6.24.0-win-x64.zip -OutDir dist `
   -LicenseFile packaging/LICENSE-MAA.txt
 ```
+
+Add `-AllUsers` to default to a machine-wide install, or `-FastCompress` for a
+quick verification build.
 
 macOS (requires Xcode Command Line Tools, run on macOS):
 
