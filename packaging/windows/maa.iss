@@ -43,8 +43,10 @@
   #error MAA_OUT_DIR is not set
 #endif
 
+; Inno Setup has no "arm64compatible" identifier: Arm64 builds use "arm64",
+; x64 builds use "x64compatible" (which also matches Arm64 Windows 11).
 #if AppArch == "arm64"
-  #define ArchAllowed "arm64compatible"
+  #define ArchAllowed "arm64"
 #else
   #define ArchAllowed "x64compatible"
 #endif
