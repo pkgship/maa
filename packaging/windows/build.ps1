@@ -77,11 +77,21 @@ Write-Host "Using $iscc"
 
 $iss = Join-Path $PSScriptRoot "maa.iss"
 
-# The [Languages] section loads this file, so a missing copy is a build error.
-$chineseMessages = Join-Path $PSScriptRoot "ChineseSimplified.isl"
-if (-not (Test-Path $chineseMessages)) {
-  throw "ChineseSimplified.isl is missing next to maa.iss at $chineseMessages"
+# The [Languages] section loads these files, so a missing copy is a build error.
+# The two Chinese translations ship next to maa.iss because Inno Setup does not
+# bundle them; Japanese and Korean are read from the compiler's Languages folder.
+$languageFiles = @(
+  (Join-Path $PSScriptRoot "ChineseSimplified.isl"),
+  (Join-Path $PSScriptRoot "ChineseTraditional.isl"),
+  (Join-Path (Split-Path $iscc -Parent) "Languages\Japanese.isl"),
+  (Join-Path (Split-Path $iscc -Parent) "Languages\Korean.isl")
+)
+foreach ($file in $languageFiles) {
+  if (-not (Test-Path $file)) {
+    throw "Setup language file is missing: $file"
+  }
 }
+
 $null = New-Item -ItemType Directory -Force -Path $OutDir
 $stage = Join-Path ([System.IO.Path]::GetTempPath()) ("maa-win-" + [guid]::NewGuid().ToString("N"))
 

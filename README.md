@@ -49,7 +49,7 @@ packaging/
   deb/build.sh            # .deb via dpkg-deb (pure FHS layout)
   rpm/build.sh            # .rpm via rpmbuild (generated spec)
   windows/maa.iss         # Inno Setup installer script
-  windows/ChineseSimplified.isl  # Simplified Chinese wizard translation
+  windows/*.isl           # Simplified/Traditional Chinese wizard translations
   windows/build.ps1       # extract win zip + compile with ISCC
   macos/build-pkg.sh      # .dmg -> .pkg via pkgbuild + productbuild
   LICENSE-MAA.txt         # upstream AGPL-3.0 text, bundled into every package
@@ -67,9 +67,13 @@ packaging/
   administrator rights are needed. The **Select Additional Tasks** page offers a
   **Create a desktop shortcut** checkbox, off by default; the Start Menu entry is
   always created, and silent install is supported (`setup.exe /VERYSILENT`).
-  The wizard runs in Simplified Chinese or English; `ChineseSimplified.isl` is a
-  translation listed on <https://jrsoftware.org/files/istrans/> that the Inno Setup
-  installer does not bundle, so it is vendored next to `maa.iss`.
+  The wizard runs in Simplified Chinese, Traditional Chinese, English, Japanese
+  or Korean — the same five languages MAA itself ships. `ChineseSimplified.isl`
+  and `ChineseTraditional.isl` are translations listed on
+  <https://jrsoftware.org/files/istrans/> that the Inno Setup installer does not
+  bundle, so they are vendored next to `maa.iss`; Japanese and Korean come from
+  the compiler's own `Languages` directory. Pass `/LANG=` to `setup.exe` to pick
+  one during a silent install (e.g. `/LANG=japanese`).
   The privileges dialog also allows a machine-wide install under
   `%ProgramFiles%\MAA`; `-AllUsers` makes that the compiled default.
 - **macOS** — repackages `MAA.app` into `/Applications` as a system `.pkg` with the

@@ -94,10 +94,16 @@ LicenseFile={#LicensePath}
 #endif
 
 [Languages]
-; ChineseSimplified.isl is listed under https://jrsoftware.org/files/istrans/ but
-; is not bundled with the Inno Setup installer, so it ships next to this script.
-Name: "english"; MessagesFile: "compiler:Default.isl"
+; The five languages MaaAssistantArknights itself ships: Simplified Chinese,
+; Traditional Chinese, English, Japanese and Korean. The two Chinese
+; translations are listed under https://jrsoftware.org/files/istrans/ but are
+; not bundled with the Inno Setup installer, so they ship next to this script;
+; Japanese and Korean come from the compiler's own Languages directory.
 Name: "chinesesimp"; MessagesFile: "ChineseSimplified.isl"
+Name: "chinesetrad"; MessagesFile: "ChineseTraditional.isl"
+Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"
+Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
